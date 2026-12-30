@@ -1,0 +1,7 @@
+node_modules
+dist
+*.local
+.DS_Store
+# Telifli Goethe listelerinden çıkarılan yerel veriler
+scripts/.local
+*.tsbuildinfo

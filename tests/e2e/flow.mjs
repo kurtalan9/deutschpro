@@ -1,0 +1,171 @@
+// Uçtan uca duman testi: üretim derlemesini geçici klasöre alır, sunar ve gezer.
+// Kullanım: npm run e2e -- [ekran görüntüsü klasörü]
+// Bilgisayarda kurulu Chrome'u kullanır, ayrıca tarayıcı indirmez.
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright-core'
+import { build, preview } from 'vite'
+
+const shots = process.argv[2]
+const outDir = mkdtempSync(join(tmpdir(), 'deutschpro-e2e-'))
+await build({ logLevel: 'error', build: { outDir, emptyOutDir: true } })
+const server = await preview({ logLevel: 'error', build: { outDir }, preview: { host: '127.0.0.1', port: 4517 } })
+const base = server.resolvedUrls.local[0]
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
+const TABLET = { viewport: { width: 1280, height: 800 } }
+const errors = []
+const appears = (locator) => locator.waitFor().then(() => true, () => false)
+const check = (ok, name) => {
+  console.log(`${ok ? 'ok  ' : 'HATA'} ${name}`)
+  if (!ok) process.exitCode = 1
+}
+const browser = await chromium.launch({ channel: 'chrome', headless: true })
+
+async function open(options) {
+  const context = await browser.newContext({ locale: 'tr-TR', ...options })
+  const page = await context.newPage()
+  page.setDefaultTimeout(8000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  const go = async (path) => { await page.goto(`${base}#${path}`); await page.waitForSelector('main'); await page.waitForTimeout(250) }
+  const shot = async (name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }) }
+  const noOverflow = async (name) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name}: yatay taşma yok`)
+  return { context, page, go, shot, noOverflow }
+}
+
+/** Seansın sorusunu ekrandan okuyup sözlükten yanıtlar; ilkini bilerek yanlış yazar. */
+async function phoneFlow() {
+  const { context, page, go, shot, noOverflow } = await open(PHONE)
+  await go('/')
+  await shot('p-home')
+  await noOverflow('ana sayfa')
+  await go('/mufredat')
+  await shot('p-mufredat')
+  await go('/unite/a1-01/kartlar')
+  const words = []
+  for (let i = 0; i < 5; i++) {
+    const de = (await page.locator('h1').innerText()).trim()
+    const tr = (await page.locator('article > p.text-2xl').innerText()).trim()
+    words.push({ de, tr })
+    if (i === 0) await shot('p-kart')
+    if (i === 3) {
+      await page.reload()
+      await page.waitForSelector('article')
+      await page.waitForTimeout(400)
+      check((await page.locator('h1').innerText()).trim() === de, 'yenileme sonrası aynı kartta kalır')
+    }
+    await page.getByRole('button', { name: 'Sıradaki' }).click()
+    await page.waitForTimeout(400)
+  }
+  check(await page.getByText('0/5').isVisible(), 'beş kart sonra kontrol gelir')
+  let asked = 0
+  let first = true
+  while (asked < 12 && !(await page.getByText('6/50').isVisible().catch(() => false))) {
+    const options = page.locator('main button[lang=tr]')
+    if ((await options.count()) === 0) break
+    const de = (await page.locator('main span[lang=de]').first().innerText()).trim()
+    const right = words.find((w) => w.de === de)?.tr
+    const list = (await options.allInnerTexts()).map((x) => x.trim())
+    const index = first ? list.findIndex((x) => x !== right) : list.indexOf(right)
+    await options.nth(index).click()
+    await page.waitForTimeout(400)
+    if (first) await shot('p-secmeli-yanlis')
+    first = false
+    await page.getByRole('button', { name: 'Devam' }).click()
+    await page.waitForTimeout(400)
+    asked++
+  }
+  check(asked === 6, `yanlış yanıt aynı seansta yeniden soruldu (${asked} soru)`)
+  check(await page.getByText('6/50').isVisible(), 'kontrol bitince 6. karta geçer')
+
+  await go('/unite/a1-01/cumle')
+  const blocks = page.locator('main button[lang=de]')
+  const total = await blocks.count()
+  for (let i = total - 1; i >= 0; i--) await blocks.nth(total - 1).evaluate((_, k) => { [...document.querySelectorAll('main > div > div.flex-wrap button')][k]?.click() }, i)
+  await page.getByRole('button', { name: 'Kontrol et' }).click()
+  await page.waitForTimeout(200)
+  await shot('p-satz')
+
+  await go('/okuma/r-a1-01')
+  await page.getByRole('button', { name: 'heiße', exact: true }).click()
+  await page.getByRole('button', { name: 'Kelimeyi ekle' }).click()
+  check(await appears(page.getByText('Kelime desteye eklendi')), 'okumadan kelime eklenir')
+  await shot('p-okuma')
+  await go('/seans/kartlar')
+  await page.getByLabel('Yanıtın').fill('heisen')
+  await page.getByRole('button', { name: 'Kontrol et' }).click()
+  await page.waitForTimeout(400)
+  check(await page.getByText(/ß uyarısı/).isVisible(), 'yazma analizi ß hatasını açıklar')
+  await shot('p-yazma')
+  await go('/gramer/g-artikel')
+  await page.getByRole('link', { name: /Mini sınav/ }).click()
+  let answered = 0
+  while (answered < 30 && !(await page.getByRole('heading', { name: 'Seans bitti' }).isVisible())) {
+    await page.locator('main button:not([disabled]).min-h-14').first().click()
+    await page.waitForTimeout(400)
+    if (answered === 0) await shot('p-sinav')
+    await page.getByRole('button', { name: 'Devam' }).click()
+    await page.waitForTimeout(100)
+    answered++
+    if (answered >= 3) break
+  }
+  check(answered === 3, 'gramer sınavı ilerler')
+  await go('/seans/karma?dk=10')
+  await page.waitForTimeout(300)
+  check(await page.getByText(/^0\/\d+$/).isVisible(), 'karma seans açılır')
+  await shot('p-karma')
+  await go('/artikel')
+  await noOverflow('artikel')
+  await page.getByRole('button', { name: 'Başla' }).click()
+  await shot('p-artikel')
+  for (const [path, name] of [['/tekrar', 'p-tekrar'], ['/gramer/g-artikel', 'p-gramer'], ['/golgeleme/a1-01', 'p-golge'], ['/ayarlar', 'p-ayarlar']]) {
+    await go(path)
+    await shot(name)
+    await noOverflow(path)
+  }
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Yedek indir' }).click()])
+  const file = await download.path()
+  await page.locator('input[type=file]').setInputFiles({ name: 'y.json', mimeType: 'application/json', buffer: readFileSync(file) })
+  await page.getByRole('button', { name: 'Yerine yükle' }).click()
+  check(await appears(page.getByText('Yedek yüklendi.')), 'yedek indirilip geri yüklenir')
+  await page.getByLabel('Tema').selectOption('light')
+  await page.waitForTimeout(200)
+  check(await page.evaluate(() => document.documentElement.dataset.theme) === 'light', 'açık tema çalışır')
+  await go('/')
+  await shot('p-home-acik')
+  check(await page.evaluate(() => getComputedStyle(document.querySelector('header')).backdropFilter) === 'none', 'üst bar blursuz')
+  await context.close()
+}
+
+async function tabletFlow() {
+  const { context, page, go, shot, noOverflow } = await open(TABLET)
+  for (const [path, name] of [['/', 't-home'], ['/unite/a1-02', 't-unite'], ['/okuma/r-a1-02', 't-okuma'], ['/gramer/g-artikel', 't-gramer'], ['/mufredat', 't-mufredat']]) {
+    await go(path)
+    if (name === 't-okuma') await page.getByRole('button', { name: 'Kurs', exact: true }).first().click()
+    await shot(name)
+    await noOverflow(`tablet ${path}`)
+  }
+  await context.close()
+}
+
+async function offlineFlow() {
+  const { context, page, go } = await open(PHONE)
+  await go('/')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  await page.waitForTimeout(1500)
+  await context.setOffline(true)
+  await page.reload()
+  await page.waitForSelector('main')
+  check(await page.getByText('Bugünkü hedef').first().isVisible(), 'internetsiz yeniden açılır')
+  await go('/unite/a1-01/kartlar')
+  check(await page.locator('article h1').isVisible(), 'internetsiz ünite açılır')
+  await context.close()
+}
+
+const results = await Promise.allSettled([phoneFlow(), tabletFlow(), offlineFlow()])
+for (const r of results) if (r.status === 'rejected') check(false, String(r.reason).split('\n').slice(0, 4).join(' '))
+check(errors.length === 0, `konsol hatası yok ${[...new Set(errors)].slice(0, 5).join(' | ')}`)
+await browser.close()
+await server.close()
+process.exit()
