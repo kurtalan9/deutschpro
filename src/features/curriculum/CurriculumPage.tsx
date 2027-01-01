@@ -35,7 +35,7 @@ export function CurriculumPage() {
   const next = units.find((u) => !progress.get(u.id)?.completedAt)
   return (
     <>
-      <PageHeader title="Müfredat" aside={<Link to="/gramer" className="btn btn-soft min-h-11">Gramer dersleri</Link>} />
+      <PageHeader title="Müfredat" aside={<Link to="/gramer" className="btn btn-soft min-h-11">Gramer</Link>} />
       <Page>
         <fieldset className="grid max-w-xs grid-cols-2 gap-2">
           <legend className="sr-only">Seviye</legend>

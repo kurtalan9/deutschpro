@@ -138,9 +138,71 @@ async function phoneFlow() {
   await context.close()
 }
 
+/** Sözlük, Koç ve diyalog sesleri. Sesler sahte listeyle denenir; hangi sesin seçildiği kaydedilir. */
+async function toolsFlow() {
+  const { context, page, go, shot, noOverflow } = await open(PHONE)
+  await page.addInitScript(() => {
+    const voices = [['Anna', 'f'], ['Martin', 'm']].map(([name]) => ({ name, lang: 'de-DE', localService: true, voiceURI: name, default: false }))
+    window.spoken = []
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+    Object.defineProperty(window, 'speechSynthesis', { value: {
+      getVoices: () => voices, addEventListener() {}, cancel() {}, resume() {}, speaking: false, pending: false, paused: false,
+      speak: (u) => { window.spoken.push(`${u.voice?.name}:${u.pitch ?? 1}`); setTimeout(() => u.onend?.(), 10) },
+    } })
+  })
+  await go('/okuma/r-a1-01')
+  for (const i of [0, 1]) await page.getByRole('button', { name: /^Dinle:/ }).nth(i).click()
+  check((await page.evaluate(() => window.spoken.join())) === 'Anna:1,Martin:1', 'diyalogda kadın ve erkek sesi ayrılır')
+  await go('/ayarlar')
+  check(await appears(page.getByRole('combobox', { name: /^Erkek sesi/ })), 'diyalog sesi ayarlardan seçilir')
+  await noOverflow('ses ayarları')
+  await page.getByRole('heading', { name: 'Diyalog sesleri' }).scrollIntoViewIfNeeded()
+  await shot('p-sesler')
+
+  await go('/tekrar')
+  await page.getByRole('link', { name: 'Sözlük' }).click()
+  const search = page.getByRole('searchbox')
+  await search.pressSequentially('randevu')
+  check(await appears(page.getByRole('heading', { name: 'der Termin' })), 'sözlük Türkçeden Almancayı bulur')
+  check((await search.inputValue()) === 'randevu', 'arama yazısı bozulmaz')
+  await page.getByRole('button', { name: 'Desteye ekle: Termin', exact: true }).click()
+  check(await appears(page.getByText('Destende').first()), 'sözlükten kart eklenir')
+  await shot('p-sozluk')
+  await noOverflow('sözlük')
+  await page.getByRole('button', { name: 'Fiil', exact: true }).click()
+  await search.fill('Haus')
+  await page.getByRole('button', { name: 'Hepsini göster' }).click()
+  check(await appears(page.getByRole('heading', { name: 'das Haus', exact: true })), 'tür süzgeci yanlış "yok" demez')
+  await search.fill('xyzq')
+  check(await appears(page.getByText('sözlüğünde yok')), 'bulunamayan kelime açıklanır')
+  await page.getByRole('link', { name: 'Geri' }).click()
+  check(await appears(page.getByRole('heading', { name: 'Tekrar', level: 1 })), 'sözlükten gelinen sekmeye döner')
+
+  await page.getByRole('link', { name: 'Koç' }).click()
+  await page.getByRole('button', { name: 'Eksiklerim neler?' }).click()
+  check(await appears(page.getByText('Henüz başlamadıkların')), 'Koç eksikleri listeler')
+  await page.waitForTimeout(300)
+  await shot('p-koc')
+  await page.getByLabel("Koç'a sor").fill('Dativ nedir?')
+  await page.getByRole('button', { name: 'Gönder' }).click()
+  check(await appears(page.getByRole('link', { name: 'Dersi aç' })), 'Koç gramer sorusunu derse bağlar')
+  await page.getByLabel("Koç'a sor").fill('ev almancası ne')
+  await page.getByRole('button', { name: 'Gönder' }).click()
+  check(await appears(page.getByRole('heading', { name: 'das Haus' }).last()), 'Koç kelime sorusunu yanıtlar')
+  await page.waitForTimeout(300)
+  await shot('p-koc-kelime')
+  await noOverflow('koç')
+  await page.setViewportSize({ width: 320, height: 640 })
+  for (const path of ['/mufredat', '/koc', '/sozluk', '/ayarlar']) { await go(path); await noOverflow(`320px ${path}`) }
+  await go('/mufredat')
+  check(await page.getByRole('link', { name: 'Sözlük' }).isVisible(), 'Müfredat sekmesinden sözlük açılır')
+  await shot('p-mufredat-320')
+  await context.close()
+}
+
 async function tabletFlow() {
   const { context, page, go, shot, noOverflow } = await open(TABLET)
-  for (const [path, name] of [['/', 't-home'], ['/unite/a1-02', 't-unite'], ['/okuma/r-a1-02', 't-okuma'], ['/gramer/g-artikel', 't-gramer'], ['/mufredat', 't-mufredat']]) {
+  for (const [path, name] of [['/', 't-home'], ['/unite/a1-02', 't-unite'], ['/okuma/r-a1-02', 't-okuma'], ['/gramer/g-artikel', 't-gramer'], ['/mufredat', 't-mufredat'], ['/sozluk', 't-sozluk'], ['/koc', 't-koc']]) {
     await go(path)
     if (name === 't-okuma') await page.getByRole('button', { name: 'Kurs', exact: true }).first().click()
     await shot(name)
@@ -163,7 +225,7 @@ async function offlineFlow() {
   await context.close()
 }
 
-const results = await Promise.allSettled([phoneFlow(), tabletFlow(), offlineFlow()])
+const results = await Promise.allSettled([phoneFlow(), toolsFlow(), tabletFlow(), offlineFlow()])
 for (const r of results) if (r.status === 'rejected') check(false, String(r.reason).split('\n').slice(0, 4).join(' '))
 check(errors.length === 0, `konsol hatası yok ${[...new Set(errors)].slice(0, 5).join(' | ')}`)
 await browser.close()

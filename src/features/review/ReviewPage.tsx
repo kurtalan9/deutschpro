@@ -1,9 +1,9 @@
 import { Link } from 'react-router'
 import { Loading, Page, PageHeader, Word } from '../../components/ui'
-import { itemById, lessonById, readingById } from '../../content'
-import { SATZ_RULES, type SatzRuleId } from '../../domain/satzbau'
+import { itemById } from '../../content'
 import type { WeakSpot } from '../../domain/stats'
 import { seenItems } from '../session/build'
+import { grammarSpotName } from './spotName'
 import { useStudy } from './useStudy'
 
 const KIND_LABEL = { vocab: 'kelime', article: 'artikel', grammar: 'kural' } as const
@@ -13,9 +13,7 @@ function SpotName({ spot }: { spot: WeakSpot }) {
     const item = itemById(spot.key)
     return item ? <Word item={item} className="font-semibold" /> : null
   }
-  const [type, id = ''] = spot.key.split(':')
-  const name = type === 'rule' ? SATZ_RULES[id as SatzRuleId]?.title : type === 'lesson' ? lessonById(id)?.title : readingById(id)?.titleTr
-  return <span className="font-semibold">{name ?? id}</span>
+  return <span className="font-semibold">{grammarSpotName(spot.key)}</span>
 }
 
 export function ReviewPage() {

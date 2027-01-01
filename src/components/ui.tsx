@@ -1,20 +1,34 @@
-import { ArrowLeft, Volume2, X } from 'lucide-react'
+import { ArrowLeft, BookA, MessageCircleQuestion, Volume2, X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { VocabItem } from '../content/schema'
-import { useAudioStatus, useSettings } from '../data/hooks'
+import { useAudioStatus, useSettings, withChosenVoice } from '../data/hooks'
 import type { Article } from '../domain/articles'
 import { audio } from '../services/audio'
+import type { Speaker } from '../services/voices'
 
 export const ARTICLE_TEXT: Record<Article, string> = { der: 'text-der', die: 'text-die', das: 'text-das' }
 
+/** Sekme sayfalarının üst barından Sözlük ve Koç'a geçiş */
+function QuickLinks() {
+  const state = { from: useLocation().pathname }
+  return (
+    <>
+      <Link to="/sozluk" state={state} aria-label="Sözlük" className="icon-btn"><BookA aria-hidden /></Link>
+      <Link to="/koc" state={state} aria-label="Koç" className="icon-btn -mr-2"><MessageCircleQuestion aria-hidden /></Link>
+    </>
+  )
+}
+
 export function PageHeader({ title, back, aside }: { title: string; back?: string; aside?: ReactNode }) {
+  const isHome = useLocation().pathname === '/'
   return (
     <header className="app-header">
       <div className="mx-auto flex min-h-14 max-w-5xl items-center gap-2 px-4 wide:px-8">
         {back && <Link to={back} aria-label="Geri" className="icon-btn -ml-3"><ArrowLeft aria-hidden /></Link>}
         <h1 className="min-w-0 flex-1 truncate text-2xl">{title}</h1>
         {aside}
+        {!back && !isHome && <QuickLinks />}
       </div>
     </header>
   )
@@ -48,13 +62,14 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
   )
 }
 
-/** isHidden: dinleme sorusunda etiket yanıtı ele vermesin */
-export function Speak({ text, isHidden = false }: { text: string; isHidden?: boolean }) {
-  const rate = useSettings()?.speechRate ?? 1
+/** isHidden: dinleme sorusunda etiket yanıtı ele vermesin. speaker: diyalogdaki kişinin sesi */
+export function Speak({ text, isHidden = false, speaker }: { text: string; isHidden?: boolean; speaker?: Speaker | undefined }) {
+  const settings = useSettings()
+  const rate = settings?.speechRate ?? 1
   const status = useAudioStatus()
   if (status === 'unsupported') return null
   return (
-    <button type="button" className="icon-btn text-accent-text" aria-label={isHidden ? 'Dinle' : `Dinle: ${text}`} onClick={() => audio.speak(text, rate)}>
+    <button type="button" className="icon-btn text-accent-text" aria-label={isHidden ? 'Dinle' : `Dinle: ${text}`} onClick={() => audio.speak(text, rate, undefined, withChosenVoice(speaker, settings))}>
       <Volume2 aria-hidden />
     </button>
   )

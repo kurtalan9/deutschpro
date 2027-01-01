@@ -5,6 +5,7 @@ import { AudioWarning, NotFound, Page, PageHeader, Speak, speakText, Word, wordF
 import { lookupWord, readingById } from '../../content'
 import type { LexEntry } from '../../content/lexicon'
 import type { Reading } from '../../content/schema'
+import { speakersOf } from '../../content/speakers'
 import { addItemToDeck, addSentenceToDeck, markDone } from '../../data/repo'
 import { readingQuiz } from '../session/build'
 import { SessionRunner } from '../session/SessionRunner'
@@ -74,6 +75,7 @@ export function ReadingPage() {
   const [selection, setSelection] = useState<Selection | null>(null)
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
   if (!reading) return <NotFound back="/okuma" />
+  const speakers = speakersOf(reading)
   const toggle = (i: number) => setOpen(new Set(open.has(i) ? [...open].filter((x) => x !== i) : [...open, i]))
   return (
     <>
@@ -91,7 +93,7 @@ export function ReadingPage() {
                     <p lang="de" className="flex-1 text-xl leading-loose">
                       <Line text={line.de} active={selection?.line === i ? selection.word : null} onPick={(word) => setSelection({ word, line: i, entry: lookupWord(word, reading.gloss, line.de) })} />
                     </p>
-                    <Speak text={line.de} />
+                    <Speak text={line.de} speaker={line.who ? speakers.get(line.who) : undefined} />
                     <button type="button" className="icon-btn text-muted" aria-label="Türkçesini göster" aria-expanded={open.has(i)} onClick={() => toggle(i)}><Languages aria-hidden /></button>
                   </div>
                   {open.has(i) && <p className="text-muted">{line.tr}</p>}

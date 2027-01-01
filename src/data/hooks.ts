@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { UnitProgress } from '../domain/progress'
 import { dayKey } from '../domain/stats'
 import { audio } from '../services/audio'
+import type { Speaker } from '../services/voices'
 import { type CardRow, db } from './db'
 import { getSettings, type Settings } from './repo'
 
@@ -30,4 +31,8 @@ export function useToday() {
   const today = days?.find((d) => d.day === dayKey(now))
   return { days, now, today: today ?? { day: dayKey(now), answers: 0, correct: 0, newCards: 0 } }
 }
+export const useGermanVoices = () => useSyncExternalStore(audio.subscribe, audio.germanVoices)
+/** Konuşmacıya Ayarlar'da seçilen sesi ekler. */
+export const withChosenVoice = (speaker: Speaker | undefined, settings: Settings | undefined): Speaker | undefined =>
+  speaker && { ...speaker, voiceURI: (speaker.gender === 'f' ? settings?.voiceFemale : settings?.voiceMale) ?? '' }
 export const useAudioStatus = () => useSyncExternalStore(audio.subscribe, audio.status)

@@ -39,6 +39,18 @@ export function weakSpots(attempts: readonly Attempt[], now: Date, limit = 20): 
   return [...groups.values()].filter((s) => s.wrong > 0 && s.score > 0).sort((a, b) => b.score - a.score).slice(0, limit)
 }
 
+export type Accuracy = Readonly<Record<WeakKind, { right: number; wrong: number }>>
+/** Son 30 günün doğru ve hatalı yanıt sayıları */
+export function accuracyByKind(attempts: readonly Attempt[], now: Date): Accuracy {
+  const recent = attempts.filter((a) => Date.parse(a.at) >= now.getTime() - WINDOW_DAYS * MS_PER_DAY)
+  const count = (kind: WeakKind) => {
+    const own = recent.filter((a) => a.kind === kind)
+    const right = own.filter((a) => a.ok).length
+    return { right, wrong: own.length - right }
+  }
+  return { vocab: count('vocab'), article: count('article'), grammar: count('grammar') }
+}
+
 export interface ReadinessInput { units: number; retention: number; grammar: number; reading: number }
 const WEIGHTS = { units: 0.4, retention: 0.3, grammar: 0.2, reading: 0.1 } as const
 

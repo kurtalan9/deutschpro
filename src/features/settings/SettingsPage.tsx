@@ -6,6 +6,7 @@ import { streak } from '../../domain/stats'
 import { isIos, isStandalone, isStoragePersistent } from '../../services/device'
 import { type Study, useStudy } from '../review/useStudy'
 import { BackupPanel } from './BackupPanel'
+import { DialogVoices } from './DialogVoices'
 import { InstallGuide } from './InstallGuide'
 import { levelSummary } from './useReadiness'
 
@@ -72,6 +73,7 @@ export function SettingsPage() {
             <Pick name="retention" label="Hedef hatırlama" settings={settings} options={[[0.85, '%85 (az tekrar)'], [0.9, '%90 (önerilen)'], [0.95, '%95 (çok tekrar)']]} />
             <Pick name="speechRate" label="Ses hızı" settings={settings} options={[[0.75, 'Yavaş 0,75x'], [1, 'Normal 1x']]} />
             <p className="flex items-center justify-between py-2">Sesi dene <Speak text="Guten Tag! Schön, dass du da bist." /></p>
+            <DialogVoices settings={settings} />
             <AudioWarning />
           </section>
           <div className="grid content-start gap-8">

@@ -1,4 +1,4 @@
-import { Flame } from 'lucide-react'
+import { BookA, Flame, MessageCircleQuestion } from 'lucide-react'
 import { Link } from 'react-router'
 import { Loading, Page, PageHeader, ProgressBar } from '../../components/ui'
 import { UNITS } from '../../content'
@@ -47,6 +47,10 @@ export function HomePage() {
         {showInstall && <InstallGuide />}
         {showBackup && <p className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slip-bg p-4">Bir haftadan uzun süredir yedek almadın.<Link to="/ayarlar" className="btn btn-line min-h-11">Yedek al</Link></p>}
         <NextUp study={study} unit={unit} />
+        <nav aria-label="Yardımcılar" className="grid grid-cols-2 gap-2">
+          <Link to="/sozluk" className="btn btn-soft"><BookA aria-hidden size={20} />Sözlük</Link>
+          <Link to="/koc" className="btn btn-soft"><MessageCircleQuestion aria-hidden size={20} />Koç'a sor</Link>
+        </nav>
         <section className="grid gap-2">
           <h2 className="flex items-baseline justify-between text-2xl">Bugünkü hedef<span className="tabular-nums">{today.answers}/{settings.dailyGoal}</span></h2>
           <ProgressBar value={today.answers / settings.dailyGoal} label="Bugünkü hedef" />

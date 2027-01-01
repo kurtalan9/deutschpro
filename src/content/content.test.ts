@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import { hintFor } from '../domain/articles'
-import { ITEMS, LESSONS, lookupWord, READINGS, UNITS } from './index'
+import { findWords, ITEMS, LESSONS, lookupWord, READINGS, UNITS } from './index'
+import { LESSON_KEYWORDS } from './lesson-keywords'
 import { lessonSchema, readingSchema, unitSchema } from './schema'
+import { SPEAKER_GENDER, speakersOf } from './speakers'
 
 /** Özel adlar sözlükte aranmaz. Yeni bir ad gerekiyorsa buraya ekle. */
 const PROPER = new Set(('Lena Deniz Tom Eva Peter Anna Ali Ayşe Mehmet Elif Can Paul Maria Lukas Mia Jonas Emma Felix Sofia Leon Selin Emre Zeynep Murat Karin Julia Max Nina '
@@ -35,6 +37,17 @@ describe('bütün içerik', () => {
     })
     expect(bad.filter((x) => !['der Kuchen', 'der Sprung'].includes(x))).toEqual([])
   })
+  test('sözlük her maddeyi kendi adıyla bulur', () => {
+    const bad = ITEMS.filter((i) => { const { items, exactCount } = findWords(i.de); return !items.slice(0, exactCount).some((x) => x.id === i.id) })
+    expect(bad.map((i) => i.de)).toEqual([])
+  })
+  test('sözlük çekimli biçimi ve küçük kelimeyi tanır', () => {
+    expect(findWords('fährst').items[0]?.de).toBe('fahren')
+    expect(findWords('dem').note).toContain('Dativ')
+  })
+  test('Koç anahtar kelimeleri var olan derslere bağlı', () => {
+    expect(Object.keys(LESSON_KEYWORDS).filter((id) => !LESSONS.some((l) => l.id === id))).toEqual([])
+  })
   test('gramer dersleri şemaya uyar', () => {
     expect(LESSONS.flatMap((l) => lessonSchema.safeParse(l).error?.issues.map((i) => `${l.id}: ${i.path.join('.')} ${i.message}`) ?? [])).toEqual([])
   })
@@ -44,6 +57,11 @@ describe.each(READINGS.map((r) => [r.id, r] as const))('okuma %s', (_, reading) 
   test('şemaya uyar ve ünitesi var', () => {
     expect(readingSchema.safeParse(reading).error?.issues ?? []).toEqual([])
     expect(UNITS.some((u) => u.id === reading.unit)).toBe(true)
+  })
+  test('her konuşmacının sesi tanımlı', () => {
+    const names = reading.lines.flatMap((l) => (l.who ? [l.who] : []))
+    expect(names.filter((name) => !SPEAKER_GENDER[name])).toEqual([])
+    expect(speakersOf(reading).size).toBe(new Set(names).size)
   })
   test('dokunulan her kelimenin karşılığı var', () => {
     const missing = reading.lines.flatMap((l) => tokens(l.de)

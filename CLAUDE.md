@@ -28,6 +28,11 @@ Her fazın sonunda `typecheck`, `test` ve `build` hatasız geçmeden sonraki faz
 - FSRS: `DefaultScheduler({ version: 'FSRS-6', ... })`. Asenkron çalışır. Eski `fsrs()` / `createEmptyCard()` API'sini kullanma. Her `revlog` kaydını sakla.
 - İçe aktarılan yedek, yazılmadan önce Zod ile doğrulanır; geçersiz dosya mevcut veriye dokunmaz.
 
+## Koç
+
+- `src/domain/coach.ts` ve `coach-intent.ts` kural tabanlıdır: yapay zekâ, API anahtarı ve ağ isteği yok. Yeni soru kalıbı eklerken önce `coach.test.ts` tablosuna örnek yaz.
+- Koç yalnızca kayıtlı ilerlemeyi ve uygulama içeriğini söyler; bilmediğinde bunu açıkça belirtir.
+
 ## Pedagoji kuralları
 
 - Ünite kartları sıralıdır ve ASLA başa sarmaz. Kalınan indeks kalıcıdır. Son kart bitince ünite "Tamamlandı" olur ve kartları FSRS havuzuna bir kez eklenir.
@@ -49,6 +54,7 @@ Her fazın sonunda `typecheck`, `test` ve `build` hatasız geçmeden sonraki faz
 ## Ses
 
 - `speechSynthesis` yalnızca `AudioService` üzerinden ve doğrudan dokunma olayında çağrılır; `speak()` öncesinde `await` olmaz.
+- Diyalog kişilerinin cinsiyeti `src/content/speakers.ts` içindedir; yeni kişi oraya eklenir. Ses seçimi `src/services/voices.ts`.
 - `<` ve `>` temizlenir. Ses yoksa uyarı göster, çökme.
 
 ## İçerik kuralları

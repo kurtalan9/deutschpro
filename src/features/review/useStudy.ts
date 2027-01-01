@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useAttempts, useCards, useDone, useProgress, useSettings, useToday } from '../../data/hooks'
 import { isLeech, isNew, selectDue } from '../../domain/srs'
-import { weakSpots } from '../../domain/stats'
+import { accuracyByKind, weakSpots } from '../../domain/stats'
 import { compareNewCards } from '../session/build'
 
 /** Tekrar ekranlarının ortak verisi */
@@ -18,7 +18,7 @@ export function useStudy() {
     return {
       cards, settings, progress, done, days, today, now, due,
       dueOld: due.filter((c) => !isNew(c.fsrs)).length, dueNew: due.filter((c) => isNew(c.fsrs)).length,
-      leeches: cards.filter((c) => isLeech(c.fsrs)), weak: weakSpots(attempts, now),
+      leeches: cards.filter((c) => isLeech(c.fsrs)), weak: weakSpots(attempts, now), accuracy: accuracyByKind(attempts, now),
     }
   }, [cards, settings, progress, done, attempts, days, now, today])
 }

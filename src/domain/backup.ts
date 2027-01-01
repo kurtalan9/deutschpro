@@ -26,10 +26,12 @@ const fsrsLog = z.looseObject({
 
 const isBetween = (min: number, max: number) => (v: unknown) => typeof v === 'number' && v >= min && v <= max
 const isDateOrEmpty = (v: unknown) => v === '' || isoDate.safeParse(v).success
+const isShortText = (v: unknown) => typeof v === 'string' && v.length <= 300
 const SETTING_CHECKS: Readonly<Record<string, (value: unknown) => boolean>> = {
   theme: (v) => v === 'dark' || v === 'light',
   retention: isBetween(0.7, 0.97), dailyGoal: isBetween(1, 1000), newPerDay: isBetween(0, 1000), speechRate: isBetween(0.5, 2),
   lastBackupAt: isDateOrEmpty, firstUseAt: isDateOrEmpty, installGuideSeen: (v) => typeof v === 'boolean',
+  voiceFemale: isShortText, voiceMale: isShortText,
 }
 
 const dataSchema = z.object({

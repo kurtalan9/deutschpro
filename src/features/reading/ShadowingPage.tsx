@@ -4,7 +4,8 @@ import { useParams } from 'react-router'
 import { useTheme } from '../../app/theme'
 import { AudioWarning, FocusLayout, NotFound } from '../../components/ui'
 import { readingById, unitById } from '../../content'
-import { useAudioStatus } from '../../data/hooks'
+import { speakersOf } from '../../content/speakers'
+import { useAudioStatus, useSettings, withChosenVoice } from '../../data/hooks'
 import { audio } from '../../services/audio'
 
 const STEPS = [
@@ -20,20 +21,22 @@ export function ShadowingPage() {
   const unit = unitById(id)
   const reading = readingById(id)
   const status = useAudioStatus()
+  const settings = useSettings()
   const [index, setIndex] = useState(0)
   const [step, setStep] = useState(0)
   const [rate, setRate] = useState<number>(0.75)
   const [isPlaying, setPlaying] = useState(false)
   if (!unit && !reading) return <NotFound back="/okuma" />
 
-  const sentences = reading?.lines ?? unit?.satz.map((s) => ({ de: s.words.join(' ') + s.end, tr: s.tr })) ?? []
+  const sentences: readonly { who?: string | undefined; de: string; tr: string }[] = reading?.lines ?? unit?.satz.map((s) => ({ de: s.words.join(' ') + s.end, tr: s.tr })) ?? []
   const current = sentences[index]
+  const speaker = reading && current?.who ? speakersOf(reading).get(current.who) : undefined
   const exit = reading ? `/okuma/${id}` : `/unite/${id}`
   const info = STEPS[step] ?? STEPS[0]
   const play = () => {
     if (!current) return
     // speak() önceki sesin bitişini bildirir; durum ondan sonra kurulmalı.
-    setPlaying(audio.speak(current.de, rate, () => setPlaying(false)))
+    setPlaying(audio.speak(current.de, rate, () => setPlaying(false), withChosenVoice(speaker, settings)))
   }
   const next = () => {
     audio.stop()
@@ -50,6 +53,7 @@ export function ShadowingPage() {
             {STEPS.map((s, i) => <li key={s.title} aria-current={i === step ? 'step' : undefined} className={`border-t-4 pt-2 text-sm ${i <= step ? 'border-accent font-semibold' : 'border-line text-muted'}`}>{s.title}</li>)}
           </ol>
           <p className="text-muted">{info.text}</p>
+          {current.who && <p className="-mb-4 text-sm font-semibold text-accent-text">{current.who}</p>}
           <p lang="de" className={`font-sign text-4xl leading-tight font-semibold text-balance ${step === 2 && !isPlaying ? 'invisible' : ''}`}>{current.de}</p>
           <p className="text-xl">{current.tr}</p>
           <fieldset className="flex gap-2">

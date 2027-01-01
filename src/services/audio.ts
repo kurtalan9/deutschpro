@@ -1,5 +1,7 @@
 /** iOS Safari ile uyumlu ses katmanı. speak() yalnızca dokunma olayından ve öncesinde await olmadan çağrılmalıdır. */
 
+import { chooseVoice, germanOnly, type Speaker } from './voices'
+
 export type AudioStatus = 'ready' | 'no-german-voice' | 'unsupported'
 const LANG = 'de-DE'
 const START_TIMEOUT_MS = 4000
@@ -18,6 +20,7 @@ export function pickVoice<T extends Voice>(voices: readonly T[]): T | null {
 
 class AudioService {
   private voice: SpeechSynthesisVoice | null = null
+  private german: readonly SpeechSynthesisVoice[] = []
   private voicesLoaded = false
   /** Safari çöp toplamasın diye etkin utterance burada tutulur. */
   private active: SpeechSynthesisUtterance | null = null
@@ -41,6 +44,7 @@ class AudioService {
     if (voices.length === 0) return
     this.voicesLoaded = true
     this.voice = pickVoice(voices)
+    this.german = germanOnly(voices)
     for (const notify of this.listeners) notify()
   }
 
@@ -55,7 +59,10 @@ class AudioService {
     return this.voicesLoaded && !this.voice ? 'no-german-voice' : 'ready'
   }
 
-  speak(text: string, rate = 1, onEnd?: () => void): boolean {
+  germanVoices = (): readonly SpeechSynthesisVoice[] => this.german
+
+  /** speaker verilirse diyalogdaki kişiye uygun ses seçilir. */
+  speak(text: string, rate = 1, onEnd?: () => void, speaker?: Speaker): boolean {
     const synth = this.synth
     const clean = cleanForSpeech(text)
     if (!synth || clean === '') {
@@ -70,7 +77,10 @@ class AudioService {
     const utterance = new SpeechSynthesisUtterance(clean)
     utterance.lang = LANG
     utterance.rate = rate
-    if (this.voice) utterance.voice = this.voice
+    const styled = speaker ? chooseVoice(this.german, speaker) : null
+    const voice = styled?.voice ?? this.voice
+    if (voice) utterance.voice = voice
+    if (styled) utterance.pitch = styled.pitch
 
     let isFinished = false
     const done = () => {

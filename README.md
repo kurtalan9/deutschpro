@@ -6,6 +6,9 @@ Türkçe konuşanlar için sıfırdan Almanca A1-A2. Sunucusuz, reklamsız, çev
 - FSRS-6 ile aralıklı tekrar, zorlanan kart listesi, zayıf nokta seansı
 - Artikel antrenörü (der, die, das) ve gramer dersleri
 - Harf harf yazım analizi, Türkçe kural açıklamaları
+- İki yönlü sözlük (Almanca ve Türkçe), çekimli biçimleri de bulur
+- Koç: ilerlemeni, atladıklarını ve zayıf noktalarını anlatan, kelime ve gramer sorularını yanıtlayan kural tabanlı sohbet (yapay zekâ ve internet kullanmaz)
+- Diyaloglarda kadın ve erkek sesi
 - JSON yedek alma ve geri yükleme
 
 ## Geliştirme
@@ -50,7 +53,7 @@ Sonraki her `git push` siteyi günceller. Depo adını değiştirirsen `vite.con
 
 Safari sekmesi ile ana ekrandaki uygulamanın verisi ayrıdır. Safari'de ilerlediysen Profil'den yedek indir, sonra ana ekrandaki uygulamada geri yükle.
 
-Almanca ses için: **Ayarlar → Erişilebilirlik → Seslendirilen İçerik → Sesler → Almanca**. Menü adları iOS sürümüne göre değişebilir. Telefon sessizdeyse ses duyulmayabilir.
+Almanca ses için: **Ayarlar → Erişilebilirlik → Seslendirilen İçerik → Sesler → Almanca**. Diyaloglarda doğal bir erkek sesi için aynı yerden bir erkek ses de indir; yoksa eldeki ses kalınlaştırılır. Sesleri Profil → Diyalog sesleri bölümünden deneyip değiştirebilirsin. Safari indirilen seslerin tümünü uygulamalara göstermeyebilir. Menü adları iOS sürümüne göre değişebilir. Telefon sessizdeyse ses duyulmayabilir.
 
 ## Android tablete kurma
 

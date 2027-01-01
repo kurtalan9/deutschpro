@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { type Attempt, dayKey, readiness, streak, weakSpots } from './stats'
+import { accuracyByKind, type Attempt, dayKey, readiness, streak, weakSpots } from './stats'
 
 const today = new Date(2026, 2, 2, 9)
 
@@ -23,4 +23,11 @@ describe('istatistikler', () => {
     expect(readiness({ units: 0, retention: 0, grammar: 0, reading: 0 })).toBe(0)
     expect(readiness({ units: 2, retention: 1, grammar: 1, reading: 1 })).toBe(100)
   })
+})
+test('doğruluk türe göre sayılır, 30 günden eskisi sayılmaz', () => {
+  const now = new Date('2026-06-30T12:00:00Z')
+  const at = '2026-06-29T12:00:00Z'
+  expect(accuracyByKind([
+    { kind: 'article', key: 'x', ok: true, at }, { kind: 'article', key: 'y', ok: false, at }, { kind: 'vocab', key: 'x', ok: false, at: '2026-01-01T00:00:00Z' },
+  ], now)).toEqual({ vocab: { right: 0, wrong: 0 }, article: { right: 1, wrong: 1 }, grammar: { right: 0, wrong: 0 } })
 })
