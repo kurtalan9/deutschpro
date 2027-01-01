@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ARTICLE_TEXT, RichText, Speak, speakText, Word, wordFacts } from '../../components/ui'
+import { ARTICLE_TEXT, RichText, Speak, Word, wordFacts } from '../../components/ui'
+import { answerFor } from '../../domain/vocab'
 import { recordAttempt } from '../../data/repo'
 import { type Article, hintFor } from '../../domain/articles'
 import { Feedback, NextBar, Prompt } from './parts'
@@ -39,15 +40,15 @@ export function MeaningExercise({ exercise, onNext }: ExerciseProps<'meaning' | 
       <Prompt task={type === 'listen' ? 'Dinle ve anlamını seç' : 'Ne demek?'}>
         <span className="flex items-center gap-2">
           {type === 'listen' && picked === null ? 'Hoparlöre dokun' : <Word item={item} />}
-          <Speak text={speakText(item)} isHidden={type === 'listen' && picked === null} />
+          <Speak text={answerFor(item)} isHidden={type === 'listen' && picked === null} />
         </span>
       </Prompt>
       <Options lang="tr" options={options.map((o) => o.tr)} picked={picked} answer={answer} onPick={pick} />
       {picked !== null && (
         <>
           <Feedback tone={isCorrect ? 'ok' : 'slip'} title={isCorrect ? 'Doğru' : 'Karıştırdın'}>
-            <p>{answerLine(speakText(item), item.tr)}</p>
-            {wrongItem && <p>Seçtiğin anlamın Almancası: <span lang="de">{speakText(wrongItem)}</span></p>}
+            <p>{answerLine(answerFor(item), item.tr)}</p>
+            {wrongItem && <p>Seçtiğin anlamın Almancası: <span lang="de">{answerFor(wrongItem)}</span></p>}
           </Feedback>
           <NextBar onNext={() => onNext(isCorrect)} />
         </>

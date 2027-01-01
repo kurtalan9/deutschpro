@@ -27,7 +27,8 @@ async function open(options) {
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  // İnternet bilerek kesildiğinde tarayıcının yazdığı ağ hatası uygulama hatası değildir.
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('ERR_INTERNET_DISCONNECTED')) errors.push(m.text()) })
   const go = async (path) => { await page.goto(`${base}#${path}`); await page.waitForSelector('main'); await page.waitForTimeout(250) }
   const shot = async (name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }) }
   const noOverflow = async (name) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name}: yatay taşma yok`)
@@ -115,6 +116,14 @@ async function phoneFlow() {
   await page.waitForTimeout(300)
   check(await page.getByText(/^0\/\d+$/).isVisible(), 'karma seans açılır')
   await shot('p-karma')
+  await go('/koc')
+  await page.getByRole('button', { name: 'Bana soru sor' }).click()
+  const ask = async (text) => { await page.getByLabel("Koç'a sor").fill(text); await page.getByRole('button', { name: 'Gönder' }).click(); await page.waitForTimeout(250); return page.locator('ol > li').last().innerText() }
+  await shot('p-koc-sinav')
+  check((await ask('xx')).includes('Doğrusu'), 'Koç sınavında hata açıklanır')
+  await shot('p-koc-sinav-hata')
+  check((await ask('bilmiyorum')).includes('Yanıt:'), 'Koç sınavında yanıt istenince gösterilir')
+  check((await ask('bitir')).includes('kapattım'), 'Koç sınavı kapanır')
   await go('/artikel')
   await noOverflow('artikel')
   await page.getByRole('button', { name: 'Başla' }).click()
@@ -150,14 +159,28 @@ async function toolsFlow() {
       speak: (u) => { window.spoken.push(`${u.voice?.name}:${u.pitch ?? 1}`); setTimeout(() => u.onend?.(), 10) },
     } })
   })
+  await page.addInitScript(() => {
+    window.played = []
+    HTMLMediaElement.prototype.play = function () { window.played.push(this.src); setTimeout(() => this.onended?.(), 10); return Promise.resolve() }
+  })
+  await go('/okuma/r-a1-01')
+  await page.waitForTimeout(700)
+  for (const i of [0, 1]) await page.getByRole('button', { name: /^Dinle:/ }).nth(i).click()
+  const first = await page.evaluate(() => ({ played: window.played.length, isBlob: window.played.every((x) => x.startsWith('blob:')), spoken: window.spoken.length }))
+  check(first.played === 2 && first.isBlob && first.spoken === 0, 'diyalog uygulamanın kendi sesiyle okunur')
+  await go('/ayarlar')
+  await page.getByRole('combobox', { name: 'Cümle ve diyaloglar' }).selectOption('device')
   await go('/okuma/r-a1-01')
   for (const i of [0, 1]) await page.getByRole('button', { name: /^Dinle:/ }).nth(i).click()
   check((await page.evaluate(() => window.spoken.join())) === 'Anna:1,Martin:1', 'diyalogda kadın ve erkek sesi ayrılır')
   await go('/ayarlar')
   check(await appears(page.getByRole('combobox', { name: /^Erkek sesi/ })), 'diyalog sesi ayarlardan seçilir')
   await noOverflow('ses ayarları')
-  await page.getByRole('heading', { name: 'Diyalog sesleri' }).scrollIntoViewIfNeeded()
+  await page.getByRole('combobox', { name: 'Cümle ve diyaloglar' }).selectOption('app')
+  await page.getByRole('heading', { name: 'Okuma sesi' }).scrollIntoViewIfNeeded()
   await shot('p-sesler')
+  await page.getByRole('button', { name: 'Bütün sesleri indir' }).click()
+  check(await appears(page.getByText('Bütün sesler indirildi')), 'bütün sesler indirilir')
 
   await go('/tekrar')
   await page.getByRole('link', { name: 'Sözlük' }).click()
@@ -170,9 +193,16 @@ async function toolsFlow() {
   await shot('p-sozluk')
   await noOverflow('sözlük')
   await page.getByRole('button', { name: 'Fiil', exact: true }).click()
-  await search.fill('Haus')
+  await search.fill('Gemüse')
   await page.getByRole('button', { name: 'Hepsini göster' }).click()
-  check(await appears(page.getByRole('heading', { name: 'das Haus', exact: true })), 'tür süzgeci yanlış "yok" demez')
+  check(await appears(page.getByRole('heading', { name: 'das Gemüse', exact: true })), 'tür süzgeci yanlış "yok" demez')
+  await search.fill('eşitlik')
+  check(await appears(page.getByText('Ders dışı').first()), 'geniş sözlük Türkçeden arar')
+  await search.fill('Gleichberechtigung')
+  await page.getByRole('button', { name: 'Desteye ekle: Gleichberechtigung', exact: true }).click()
+  check(await appears(page.getByText('Destende').first()), 'geniş sözlükten kart eklenir')
+  await shot('p-sozluk-b2')
+  await noOverflow('geniş sözlük')
   await search.fill('xyzq')
   check(await appears(page.getByText('sözlüğünde yok')), 'bulunamayan kelime açıklanır')
   await page.getByRole('link', { name: 'Geri' }).click()
@@ -191,6 +221,20 @@ async function toolsFlow() {
   check(await appears(page.getByRole('heading', { name: 'das Haus' }).last()), 'Koç kelime sorusunu yanıtlar')
   await page.waitForTimeout(300)
   await shot('p-koc-kelime')
+  const say = async (text) => { await page.getByLabel("Koç'a sor").fill(text); await page.getByRole('button', { name: 'Gönder' }).click(); await page.waitForTimeout(250) }
+  const answer = () => page.locator('ol > li').last().innerText()
+  await say('zunehmen çekimi')
+  check((await answer()).includes('nimmt zu'), 'Koç fiil çeker')
+  await shot('p-koc-cekim')
+  await noOverflow('koç çekim')
+  await say('Dativ nedir?')
+  await page.getByText('Konuyu burada oku').last().click()
+  await noOverflow('koç konu')
+  await shot('p-koc-konu')
+  for (const [text, expected] of [['haftalık rapor', '7 gün'], ['60 günde A1 bitirmek istiyorum', 'Günde'], ['yeni kelime öğret', 'Desteye ekle'], ['Termin ile örnek cümle', 'Termin'], ['saat 14:30 almanca', 'halb drei']]) {
+    await say(text)
+    check((await answer()).includes(expected), `Koç: ${text}`)
+  }
   await noOverflow('koç')
   await page.setViewportSize({ width: 320, height: 640 })
   for (const path of ['/mufredat', '/koc', '/sozluk', '/ayarlar']) { await go(path); await noOverflow(`320px ${path}`) }
@@ -213,6 +257,9 @@ async function tabletFlow() {
 
 async function offlineFlow() {
   const { context, page, go } = await open(PHONE)
+  await page.addInitScript(() => { window.played = []; HTMLMediaElement.prototype.play = function () { window.played.push(this.src); return Promise.resolve() } })
+  await go('/okuma/r-a1-01')
+  await page.waitForTimeout(700)
   await go('/')
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
   await page.waitForTimeout(1500)
@@ -222,6 +269,12 @@ async function offlineFlow() {
   check(await page.getByText('Bugünkü hedef').first().isVisible(), 'internetsiz yeniden açılır')
   await go('/unite/a1-01/kartlar')
   check(await page.locator('article h1').isVisible(), 'internetsiz ünite açılır')
+  await go('/okuma/r-a1-01')
+  await page.waitForTimeout(400)
+  await page.getByRole('button', { name: /^Dinle:/ }).first().click()
+  check((await page.evaluate(() => window.played.length)) === 1, 'daha önce açılan okumanın sesi internetsiz çalar')
+  await go('/sozluk?q=Gleichberechtigung')
+  check(await appears(page.getByRole('heading', { name: 'die Gleichberechtigung' })), 'geniş sözlük internetsiz açılır')
   await context.close()
 }
 

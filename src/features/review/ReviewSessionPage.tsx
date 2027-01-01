@@ -12,7 +12,8 @@ const MAX_CARDS = 40
 function plan(kind: string, minutes: number, study: Study): Exercise[] {
   switch (kind) {
     case 'kartlar': return cardExercises(study.due.slice(0, MAX_CARDS))
-    case 'karma': return mixedSession(minutes, study.due, study.progress, study.done, audio.status() === 'ready')
+    // Dinleme sorusu tek kelime okur; bunu yalnız cihazın Almanca sesi yapar.
+    case 'karma': return mixedSession(minutes, study.due, study.progress, study.done, audio.deviceStatus() === 'ready')
     case 'zayif': return weakSession(study.weak, study.progress)
     case 'leech': return practiceExercises(study.leeches.slice(0, MAX_CARDS))
     default: return []

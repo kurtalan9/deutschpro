@@ -1,9 +1,10 @@
 import { Volume2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { useTheme } from '../../app/theme'
 import { AudioWarning, FocusLayout, NotFound } from '../../components/ui'
 import { readingById, unitById } from '../../content'
+import { satzText } from '../../content/clips'
 import { speakersOf } from '../../content/speakers'
 import { useAudioStatus, useSettings, withChosenVoice } from '../../data/hooks'
 import { audio } from '../../services/audio'
@@ -26,9 +27,12 @@ export function ShadowingPage() {
   const [step, setStep] = useState(0)
   const [rate, setRate] = useState<number>(0.75)
   const [isPlaying, setPlaying] = useState(false)
-  if (!unit && !reading) return <NotFound back="/okuma" />
+  const isMissing = !unit && !reading
+  const first = reading?.lines[0]?.de ?? (unit?.satz[0] ? satzText(unit.satz[0]) : '')
+  useEffect(() => audio.prepare(first), [first])
+  if (isMissing) return <NotFound back="/okuma" />
 
-  const sentences: readonly { who?: string | undefined; de: string; tr: string }[] = reading?.lines ?? unit?.satz.map((s) => ({ de: s.words.join(' ') + s.end, tr: s.tr })) ?? []
+  const sentences: readonly { who?: string | undefined; de: string; tr: string }[] = reading?.lines ?? unit?.satz.map((s) => ({ de: satzText(s), tr: s.tr })) ?? []
   const current = sentences[index]
   const speaker = reading && current?.who ? speakersOf(reading).get(current.who) : undefined
   const exit = reading ? `/okuma/${id}` : `/unite/${id}`

@@ -1,10 +1,10 @@
 import { type FormEvent, useRef, useState } from 'react'
-import { Speak, speakText, Word, wordFacts } from '../../components/ui'
+import { Speak, Word, wordFacts } from '../../components/ui'
 import { ITEMS } from '../../content'
 import { recordAttempt } from '../../data/repo'
 import { type Grade, gradeFromTyping } from '../../domain/srs'
 import { analyzeTyping } from '../../domain/typing'
-import { articleOutcome, checkWord, hint, type WordResult } from '../../domain/vocab'
+import { answerFor, articleOutcome, checkWord, hint, type WordResult } from '../../domain/vocab'
 import { DiffView, Feedback, GradeBar, IssueList, NextBar, Prompt, SelfCheckBar, UmlautBar } from './parts'
 import type { ExerciseProps } from './types'
 
@@ -64,7 +64,7 @@ export function WriteExercise({ exercise, isRetry, onNext }: ExerciseProps<'writ
           {result && <IssueList issues={result.issues} />}
           <div className="flex items-center gap-2">
             <Word item={item} className="font-sign text-3xl font-semibold" />
-            <Speak text={speakText(item)} />
+            <Speak text={answerFor(item)} />
           </div>
           <p className="text-muted">{[item.tr, wordFacts(item)].filter(Boolean).join(' · ')}</p>
           {item.example && <p lang="de">{item.example.de} <span lang="tr" className="block text-muted">{item.example.tr}</span></p>}
@@ -80,9 +80,10 @@ export function WriteExercise({ exercise, isRetry, onNext }: ExerciseProps<'writ
 export function SentenceExercise({ exercise, isRetry, onNext }: ExerciseProps<'sentence'>) {
   const [isShown, setShown] = useState(false)
   const { sentence, cardRef } = exercise
+  const isExtraWord = exercise.id.startsWith('x-')
   return (
     <div className="flex flex-1 flex-col">
-      <Prompt task="Bu cümleyi Almanca söyle, sonra karşılaştır">{sentence.tr}</Prompt>
+      <Prompt task={`${isExtraWord ? 'Bunu' : 'Bu cümleyi'} Almanca söyle, sonra karşılaştır`}>{sentence.tr}</Prompt>
       {isShown ? (
         <>
           <div className="panel flex items-center justify-between gap-2"><p lang="de" className="text-xl font-semibold">{sentence.de}</p><Speak text={sentence.de} /></div>

@@ -1,5 +1,4 @@
 /** İçeriğin tek giriş noktası. Yeni dosyalar otomatik toplanır. */
-import type { CoachTools } from '../domain/coach'
 import { buildDictionary, searchDictionary } from '../domain/dictionary'
 import { FUNCTION_WORDS } from './function-words'
 import { buildLexicon, type LexEntry, lookup } from './lexicon'
@@ -49,12 +48,6 @@ export function findWords(query: string): { items: readonly VocabItem[]; exactCo
   const inflected = entry?.item && !exact.some((i) => i.id === entry.item?.id) ? [entry.item] : []
   const rest = hits.filter((h) => !h.isExact && h.item.id !== entry?.item?.id).map((h) => h.item)
   return { items: [...exact, ...inflected, ...rest], exactCount: exact.length + inflected.length, note: entry && !entry.item ? entry.tr : null }
-}
-export const coachWords: CoachTools = {
-  findWords: (term) => {
-    const { items, exactCount, note } = findWords(term)
-    return { exact: items.slice(0, exactCount), similar: items.slice(exactCount), note }
-  },
 }
 
 /** Cümle kurma bloklarında baş harf ipucu vermesin: isim ve özel ad değilse ilk bloğu küçült. */

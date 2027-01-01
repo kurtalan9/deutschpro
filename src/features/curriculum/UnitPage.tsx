@@ -1,6 +1,7 @@
 import { AudioLines, BookOpenText, Check, ChevronRight, Layers, ListOrdered, type LucideIcon, NotebookPen, PencilLine } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { Loading, NotFound, Page, PageHeader, Speak, speakText, Word, wordFacts } from '../../components/ui'
+import { Loading, NotFound, Page, PageHeader, Speak, Word, wordFacts } from '../../components/ui'
+import { answerFor } from '../../domain/vocab'
 import { lessonById, READINGS, unitById } from '../../content'
 import { useDone, useProgress } from '../../data/hooks'
 
@@ -60,7 +61,7 @@ export function UnitPage() {
               {learned.map((item) => (
                 <li key={item.id} className="flex min-h-14 items-center gap-2 border-b border-line py-1.5">
                   <span className="min-w-0 flex-1"><Word item={item} className="font-semibold" /><span className="block text-sm text-muted">{[item.tr, wordFacts(item)].filter(Boolean).join(' · ')}</span></span>
-                  <Speak text={speakText(item)} />
+                  <Speak text={answerFor(item)} />
                 </li>
               ))}
             </ul>

@@ -6,9 +6,9 @@ Türkçe konuşanlar için sıfırdan Almanca A1-A2. Sunucusuz, reklamsız, çev
 - FSRS-6 ile aralıklı tekrar, zorlanan kart listesi, zayıf nokta seansı
 - Artikel antrenörü (der, die, das) ve gramer dersleri
 - Harf harf yazım analizi, Türkçe kural açıklamaları
-- İki yönlü sözlük (Almanca ve Türkçe), çekimli biçimleri de bulur
-- Koç: ilerlemeni, atladıklarını ve zayıf noktalarını anlatan, kelime ve gramer sorularını yanıtlayan kural tabanlı sohbet (yapay zekâ ve internet kullanmaz)
-- Diyaloglarda kadın ve erkek sesi
+- İki yönlü sözlük (Almanca ve Türkçe): ders kelimeleri ile sıklığa göre seçilmiş, yaklaşık B2'ye uzanan 7.700 ek madde ve fiil çekimleri
+- Koç: ilerlemeni, atladıklarını ve zayıf noktalarını anlatan, sohbet içinde sınav yapan, haftalık rapor ve bitiş planı çıkaran, hataları açıklayan, kelime, gramer, çekim, sayı ve saat sorularını yanıtlayan kural tabanlı sohbet (yapay zekâ ve internet kullanmaz)
+- Cümle ve diyaloglarda uygulamanın kendi doğal kadın ve erkek sesi; tek kelimelerde cihazın sesi
 - JSON yedek alma ve geri yükleme
 
 ## Geliştirme
@@ -53,7 +53,7 @@ Sonraki her `git push` siteyi günceller. Depo adını değiştirirsen `vite.con
 
 Safari sekmesi ile ana ekrandaki uygulamanın verisi ayrıdır. Safari'de ilerlediysen Profil'den yedek indir, sonra ana ekrandaki uygulamada geri yükle.
 
-Almanca ses için: **Ayarlar → Erişilebilirlik → Seslendirilen İçerik → Sesler → Almanca**. Diyaloglarda doğal bir erkek sesi için aynı yerden bir erkek ses de indir; yoksa eldeki ses kalınlaştırılır. Sesleri Profil → Diyalog sesleri bölümünden deneyip değiştirebilirsin. Safari indirilen seslerin tümünü uygulamalara göstermeyebilir. Menü adları iOS sürümüne göre değişebilir. Telefon sessizdeyse ses duyulmayabilir.
+Cümle ve diyaloglar uygulamanın kendi kayıtlarıyla okunur. Bir bölümün sesi ilk açılışta iner ve cihazda kalır; Profil → **Bütün sesleri indir** hepsini (yaklaşık 14 MB) internetsiz kullanıma hazırlar. Tek kelimeleri cihazın sesi okur: **Ayarlar → Erişilebilirlik → Seslendirilen İçerik → Sesler → Almanca**. Apple, Siri'nin "Ses 1" ve "Ses 2" seslerini web uygulamalarına açmaz. Menü adları iOS sürümüne göre değişebilir. Telefon sessizdeyse ses duyulmayabilir.
 
 ## Android tablete kurma
 
@@ -92,6 +92,12 @@ Capacitor uygulaması ayrı bir depolama alanı kullanır; ilerlemeyi yedek dosy
 ## Yedek
 
 Profil ekranından JSON yedeği indir ve düzenli olarak sakla. Geri yükleme, cihazdaki ilerlemenin yerine geçer; bozuk dosya mevcut veriye dokunmaz.
+
+## Kaynaklar ve lisanslar
+
+- **Geniş sözlük** (`src/content/extra/words.json`): [Almanca](https://de.wiktionary.org) ve [Türkçe](https://tr.wiktionary.org) Vikisözlük'ten [kaikki.org](https://kaikki.org) dökümüyle derlendi; sıralama [FrequencyWords](https://github.com/hermitdave/FrequencyWords) sıklığına göre. Kısaltılıp düzenlendi. Bu dosya [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.tr) lisanslıdır. `scripts/dictionary/supplement.txt` içindeki karşılıklar elle yazıldı.
+- **Sesler** (`public/sesler/`): [Piper](https://github.com/OHF-Voice/piper1-gpl) ile üretildi; kadın sesi Kerstin, erkek sesi Thorsten veri kümesinden (ikisi de CC0).
+- Yeniden üretmek için: `scripts/export-content.mjs`, `scripts/dictionary/` ve `scripts/audio/synthesize.py`. Okuma ya da örnek cümle değişirse sesleri yeniden üret (`src/content/voice-manifest.json` ve `scripts/audio/skip.json` ile); eski metnin kaydı yoksa cihazın sesi okur.
 
 ## Bilinmesi gerekenler
 

@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS = {
   theme: 'dark' as string, retention: DEFAULT_RETENTION as number, dailyGoal: 30 as number, newPerDay: 15 as number,
   speechRate: 1 as number, lastBackupAt: '' as string, firstUseAt: '' as string, installGuideSeen: false as boolean,
   /** Diyalog sesleri (voiceURI). Boşsa cihazdaki seslerden otomatik seçilir. */
-  voiceFemale: '' as string, voiceMale: '' as string,
+  voiceSource: 'app' as string, voiceFemale: '' as string, voiceMale: '' as string,
 }
 export type Settings = typeof DEFAULT_SETTINGS
 

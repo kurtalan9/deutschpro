@@ -31,7 +31,7 @@ const SETTING_CHECKS: Readonly<Record<string, (value: unknown) => boolean>> = {
   theme: (v) => v === 'dark' || v === 'light',
   retention: isBetween(0.7, 0.97), dailyGoal: isBetween(1, 1000), newPerDay: isBetween(0, 1000), speechRate: isBetween(0.5, 2),
   lastBackupAt: isDateOrEmpty, firstUseAt: isDateOrEmpty, installGuideSeen: (v) => typeof v === 'boolean',
-  voiceFemale: isShortText, voiceMale: isShortText,
+  voiceSource: (v) => v === 'app' || v === 'device', voiceFemale: isShortText, voiceMale: isShortText,
 }
 
 const dataSchema = z.object({

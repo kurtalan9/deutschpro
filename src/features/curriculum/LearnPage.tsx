@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTheme } from '../../app/theme'
-import { AudioWarning, FocusLayout, Loading, NotFound, Speak, speakText, Word, wordFacts } from '../../components/ui'
+import { AudioWarning, FocusLayout, Loading, NotFound, Speak, Word, wordFacts } from '../../components/ui'
+import { answerFor } from '../../domain/vocab'
 import { unitById } from '../../content'
 import type { Unit, VocabItem } from '../../content/schema'
 import { useProgress } from '../../data/hooks'
@@ -18,7 +19,7 @@ function CardView({ item, isFirst, onNext }: { item: VocabItem; isFirst: boolean
         {isFirst && <AudioWarning />}
         <div className="flex items-start justify-between gap-2">
           <h1 className="text-6xl break-words"><Word item={item} /></h1>
-          <Speak text={speakText(item)} />
+          <Speak text={answerFor(item)} />
         </div>
         <p className="text-2xl">{item.tr}</p>
         {wordFacts(item) && <p lang="de" className="text-muted">{wordFacts(item)}</p>}

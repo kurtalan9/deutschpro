@@ -31,6 +31,7 @@ Her fazın sonunda `typecheck`, `test` ve `build` hatasız geçmeden sonraki faz
 ## Koç
 
 - `src/domain/coach.ts` ve `coach-intent.ts` kural tabanlıdır: yapay zekâ, API anahtarı ve ağ isteği yok. Yeni soru kalıbı eklerken önce `coach.test.ts` tablosuna örnek yaz.
+- Sohbet içi sınav `coach-quiz.ts`, rapor/plan/araç yanıtları `coach-extra.ts` içindedir.
 - Koç yalnızca kayıtlı ilerlemeyi ve uygulama içeriğini söyler; bilmediğinde bunu açıkça belirtir.
 
 ## Pedagoji kuralları
@@ -53,6 +54,8 @@ Her fazın sonunda `typecheck`, `test` ve `build` hatasız geçmeden sonraki faz
 
 ## Ses
 
+- Cümle, kalıp ve diyaloglar `public/sesler/v1/*.bin` kayıtlarından çalınır; tek kelimeler cihaz sesine bırakılır (sentez kısa kelimede güvenilir değil). Hangi metnin kaydı olduğu `src/content/clips.ts` içindedir. Metin değişirse `scripts/export-content.mjs` ve `scripts/audio/synthesize.py` ile yeniden üret, `src/content/voice-manifest.json` da yenilenir ve telefon değişen paketi kendisi indirir. `scripts/audio/skip.json` bozuk çıkan kayıtların listesidir.
+- Kayıt hazır değilse beklenmez, cihaz sesine düşülür. Siri sesleri web uygulamalarına kapalıdır.
 - `speechSynthesis` yalnızca `AudioService` üzerinden ve doğrudan dokunma olayında çağrılır; `speak()` öncesinde `await` olmaz.
 - Diyalog kişilerinin cinsiyeti `src/content/speakers.ts` içindedir; yeni kişi oraya eklenir. Ses seçimi `src/services/voices.ts`.
 - `<` ve `>` temizlenir. Ses yoksa uyarı göster, çökme.
@@ -61,5 +64,6 @@ Her fazın sonunda `typecheck`, `test` ve `build` hatasız geçmeden sonraki faz
 
 - İçerik `src/content/` altında tipli dosyalarda durur ve Zod testinden geçer. İsimde artikel ve çoğul (yoksa açıkça "çoğulu yok"), fiilde yardımcı fiil ve Partizip II, her maddede Türkçe anlam zorunlu.
 - Madde `id` değerleri kalıcıdır; yayımlandıktan sonra değiştirilmez, kullanıcı ilerlemesi bunlara bağlıdır.
+- Geniş sözlük (`src/content/extra/words.json`) üretilen dosyadır, elle düzenleme: `scripts/dictionary/supplement.txt` veya `build.py` değiştirilip yeniden üretilir. Kaynak lisansı CC BY-SA 4.0; atıf README ve Sözlük ekranında kalır. Kartı `sentence` türündedir, kimliği `x-` ile başlar. Düzeyi resmî değildir, "yaklaşık B2, sıklığa göre" denir.
 - Emin olunmayan dil bilgisini ekleme, işaretle. Goethe örnek cümlelerini kopyalama; listeleri repoya koyma.
 - Doğrulanmamış YouTube bağlantısı ekleme. Doğrulanamazsa YouTube arama bağlantısı kullan.

@@ -1,7 +1,8 @@
 import { Languages, Plus, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { AudioWarning, NotFound, Page, PageHeader, Speak, speakText, Word, wordFacts } from '../../components/ui'
+import { AudioWarning, NotFound, Page, PageHeader, Speak, Word, wordFacts } from '../../components/ui'
+import { answerFor } from '../../domain/vocab'
 import { lookupWord, readingById } from '../../content'
 import type { LexEntry } from '../../content/lexicon'
 import type { Reading } from '../../content/schema'
@@ -47,7 +48,7 @@ function WordPanel({ selection, reading, onClose }: { selection: Selection; read
     <aside aria-label="Kelime bilgisi" className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 grid max-h-[55dvh] gap-3 overflow-y-auto rounded-t-2xl border-t border-line bg-raised p-4 wide:sticky wide:self-start wide:inset-auto wide:top-20 wide:max-h-none wide:rounded-xl wide:border-0">
       <div className="flex items-start gap-1">
         <h2 ref={heading} tabIndex={-1} className="flex-1 pt-1 text-3xl break-words outline-none">{item ? <Word item={item} /> : <span lang="de">{word}</span>}</h2>
-        <Speak text={item ? speakText(item) : word} />
+        <Speak text={item ? answerFor(item) : word} />
         <button type="button" className="icon-btn" aria-label="Kapat" onClick={onClose}><X aria-hidden /></button>
       </div>
       <p className="text-lg">{entry?.tr ?? 'Özel ad veya sayı; sözlükte karşılığı yok.'}</p>

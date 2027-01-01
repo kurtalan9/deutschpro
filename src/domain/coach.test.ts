@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { a, n, v, w } from '../content/build'
 import { askCoach, type CoachSnapshot, type CoachTools, findLesson } from './coach'
 import { buildDictionary, searchDictionary } from './dictionary'
+import { parseExtra, searchExtra } from './extra-words'
 
 const dictionary = buildDictionary([
   n('das', 'Haus', 'Häuser', 'ev', 'Das [Haus] ist alt.', '…'),
@@ -13,11 +14,17 @@ const dictionary = buildDictionary([
   v('helfen', 'hilft', 'hat geholfen', 'yardım etmek', 'Ich [helfe] dir.', '…'),
   w('weil', 'çünkü', '…, [weil] ich müde bin.', '…'),
 ])
+const extra = parseExtra(JSON.stringify({ words: [['Bewerbung', 'n', 'başvuru', 1, 1, 'die', 'Bewerbungen'], ['Heim', 'n', 'ev, yurt', 1, 0, 'das', 'Heime']], verbs: {} }))
 const tools: CoachTools = {
+  isExtraReady: true,
   findWords: (term) => {
     const hits = searchDictionary(dictionary, term)
     return { exact: hits.filter((h) => h.isExact).map((h) => h.item), similar: hits.filter((h) => !h.isExact).map((h) => h.item), note: term === 'mein' ? 'benim' : null }
   },
+  findExtra: (term) => searchExtra(extra, term).filter((h) => h.isExact).map((h) => h.item),
+  conjugate: (term) => (term === 'gehen' ? { head: ['Kişi', 'gehen'], rows: [['ich', 'gehe']] } : null),
+  findSentences: (term) => (term === 'Termin' ? [{ de: 'Der Termin ist heute.', tr: 'Randevu bugün.' }] : []),
+  newWords: () => extra.words,
 }
 const snapshot: CoachSnapshot = {
   units: [
@@ -34,7 +41,8 @@ const snapshot: CoachSnapshot = {
   dueCount: 12, leechCount: 0, cardCount: 80, matureCount: 5,
   weak: [{ kind: 'article', label: 'das Haus', wrong: 4 }],
   accuracy: { vocab: { right: 9, wrong: 1 }, article: { right: 5, wrong: 5 }, grammar: { right: 0, wrong: 0 } },
-  streakDays: 3, todayAnswers: 10, dailyGoal: 30, readiness: { A1: 20, A2: 0 },
+  week: { activeDays: 4, answers: 100, correct: 80, newCards: 12 }, previousWeek: { activeDays: 2, answers: 60, correct: 30, newCards: 5 },
+  newPerDay: 15, now: new Date(2027, 0, 1, 12), streakDays: 3, todayAnswers: 10, dailyGoal: 30, readiness: { A1: 20, A2: 0 },
 }
 const ask = (text: string, change: Partial<CoachSnapshot> = {}) => askCoach(text, { ...snapshot, ...change }, tools)
 const all = (text: string, change?: Partial<CoachSnapshot>) => JSON.stringify(ask(text, change))
@@ -51,7 +59,14 @@ test.each([
   ['ev ne demek almanca', 'word'], ['ev almanca ne', 'word'], ['almancada ev ne', 'word'], ['yardım etmek', 'word'],
   ['eksiğim ne', 'missing'], ['hangi derslerde eksiğim var', 'missing'], ['ne kadar ilerledim', 'overview'], ['yardım', 'help'], ['yardım eder misin?', 'help'],
   ['nerede kaldım', 'today'], ['kaç kartım var', 'today'], ['tekrar edecek ne var', 'today'], ['ne tekrar etmeliyim', 'today'],
-  ['seni seviyorum nasıl denir', 'unknown'], ['asdf qwer', 'unknown'], ['', 'unknown'],
+  ['Günde 20 dakika ne çalışayım?', 'today'], ['Bu hafta ne çalışayım?', 'today'], ['bu hafta kaç kart tekrar edeceğim', 'today'], ['bu haftaki hedefim ne', 'streak'],
+  ['2 hafta içinde A1 bitirmek istiyorum', 'plan'], ['bir yılda A2 bitirmek istiyorum', 'plan'], ['günde 30 soru çözdüm mü', 'unknown'], ['bu hafta nasıl geçti', 'week'],
+  ['Dativ örnek ver', 'lesson'], ['bana örnek ver', 'unknown'],
+  ['Haftalık raporum', 'week'], ['bu hafta ne yaptım', 'week'], ['60 günde A1 bitirmek istiyorum', 'plan'], ['A2 ne zaman biter', 'plan'], ['kaç günde bitiririm', 'plan'],
+  ['günde 20 kart yaparsam', 'plan'], ['iki ayda A1 tamamlamak istiyorum', 'plan'], ['bugün için plan yap', 'today'], ['Hatalarımı açıkla', 'explain'], ['neden hata yapıyorum', 'explain'],
+  ['Yeni kelime öğret', 'teach'], ['artikel sor', 'practice'], ['Perfekt sor', 'practice'], ['gehen çekimi', 'conjugate'], ['gehen fiilini çekimle', 'conjugate'], ['gehen nasıl çekilir?', 'conjugate'],
+  ['Termin ile örnek cümle', 'example'], ['Termin cümle içinde kullan', 'example'], ['347 almanca', 'number'], ['saat 14:30 nasıl okunur?', 'number'], ['12.500', 'number'],
+  ['başvuru almancası ne', 'word'], ['die Bewerbung', 'word'], ['seni seviyorum nasıl denir', 'unknown'], ['asdf qwer', 'unknown'], ['', 'unknown'],
 ])('"%s" -> %s', (text, intent) => { expect(ask(text).intent).toBe(intent) })
 
 test('kelime yanıtı maddeyi ve ilgili dersi verir', () => {
@@ -100,4 +115,45 @@ test('hiç veri yokken yönlendirir', () => {
 test('ders bulucu soru kelimelerine takılmaz', () => {
   expect(findLesson('ne zaman nasıl', snapshot.lessons)).toBeNull()
   expect(findLesson('perfekti anlat', snapshot.lessons)?.id).toBe('g-perfekt')
+})
+
+test('geniş sözlük: ders kelimesi yoksa oradan, varsa yanında gelir', () => {
+  expect(ask('başvuru almancası ne').extra?.map((x) => x.de)).toEqual(['Bewerbung'])
+  const home = ask('ev ne demek')
+  expect([home.words?.[0]?.de, home.extra?.[0]?.de]).toEqual(['Haus', 'Heim'])
+})
+test('haftalık rapor önceki haftayla karşılaştırır', () => {
+  expect(all('haftalık rapor')).toContain('40 yanıt fazla')
+  expect(all('haftalık rapor')).toContain('%80 doğru')
+  const empty = { activeDays: 0, answers: 0, correct: 0, newCards: 0 }
+  expect(all('haftalık rapor', { week: empty })).toContain('kayıtlı yanıtın yok')
+})
+test('plan kalan kartı süreye böler', () => {
+  expect(all('30 günde A1 bitirmek istiyorum')).toContain('Günde 3 yeni kartla 30 günde, yaklaşık 31 Ocak 2027')
+  expect(all('A1 ne zaman biter')).toContain('Günde 15 yeni kartla 6 günde')
+  expect(all('günde 45 kart')).toContain('2 günde')
+  expect(all('1 günde bitirmek istiyorum')).toContain('tempo ağır')
+  expect(all('3 ayda B2 bitirmek istiyorum')).toContain('yalnız sözlük var')
+  expect(all('A2 ne zaman biter')).toContain('hepsini bitirdin')
+})
+test('hata açıklaması nedeni yazar', () => {
+  expect(all('hatalarımı açıkla', { weak: [{ kind: 'article', label: 'das Haus', wrong: 4, tip: 'ezberle' }] })).toContain('das Haus (4 hata): ezberle')
+})
+test('sınav türü sorudan anlaşılır; hiç başlanmadıysa sınav açılmaz', () => {
+  expect([ask('bana soru sor').quiz, ask('artikel sor').quiz, ask('perfekt sor').quiz]).toEqual(['vocab', 'article', 'perfekt'])
+  expect(ask('artikel sor', { units: snapshot.units.map((u) => ({ ...u, state: 'new' as const })) }).quiz).toBeUndefined()
+})
+test('sayı ve saat', () => {
+  expect(ask('347 almanca').text).toEqual(['347: dreihundertsiebenundvierzig'])
+  expect(ask('saat 14:30 almanca').text[1]).toContain('halb drei')
+  expect(ask('saat 5').text).toEqual(['5:00: fünf Uhr'])
+  expect(ask('3,5').text).toEqual(['3,5: drei Komma fünf'])
+  expect(ask('347,').text).toEqual(['347: dreihundertsiebenundvierzig'])
+  expect(ask('saat 25:00').text[0]).toContain('okuyamıyorum')
+})
+test('gramer yanıtı konuyu sohbette gösterir', () => { expect(ask('Dativ nedir?').lessonId).toBe('g-dativ') })
+test('geniş sözlük hazır değilken "yok" demek yerine bunu söyler', () => {
+  const early: CoachTools = { ...tools, isExtraReady: false, conjugate: () => null, findExtra: () => [] }
+  expect(askCoach('gehen çekimi', snapshot, early).text.join(' ')).toContain('yüklenmedi')
+  expect(askCoach('asdf ne demek', snapshot, early).text.join(' ')).toContain('yüklenmedi')
 })

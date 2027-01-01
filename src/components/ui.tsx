@@ -1,8 +1,8 @@
 import { ArrowLeft, BookA, MessageCircleQuestion, Volume2, X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { VocabItem } from '../content/schema'
-import { useAudioStatus, useSettings, withChosenVoice } from '../data/hooks'
+import { useAudioStatus, useDeviceAudioStatus, useSettings, withChosenVoice } from '../data/hooks'
 import type { Article } from '../domain/articles'
 import { audio } from '../services/audio'
 import type { Speaker } from '../services/voices'
@@ -67,6 +67,10 @@ export function Speak({ text, isHidden = false, speaker }: { text: string; isHid
   const settings = useSettings()
   const rate = settings?.speechRate ?? 1
   const status = useAudioStatus()
+  const { gender, variant } = speaker ?? {}
+  useEffect(() => {
+    audio.prepare(text, gender && variant !== undefined ? { gender, variant } : undefined)
+  }, [text, gender, variant])
   if (status === 'unsupported') return null
   return (
     <button type="button" className="icon-btn text-accent-text" aria-label={isHidden ? 'Dinle' : `Dinle: ${text}`} onClick={() => audio.speak(text, rate, undefined, withChosenVoice(speaker, settings))}>
@@ -75,8 +79,9 @@ export function Speak({ text, isHidden = false, speaker }: { text: string; isHid
   )
 }
 
+/** Tek kelimeleri cihaz okur; cihazda Almanca ses yoksa bu her zaman bildirilir. */
 export function AudioWarning() {
-  const status = useAudioStatus()
+  const status = useDeviceAudioStatus()
   if (status === 'ready') return null
   return (
     <p role="status" className="rounded-lg bg-slip-bg p-3 text-sm text-slip">
@@ -108,7 +113,6 @@ export function wordFacts(item: VocabItem): string {
   }
   return ''
 }
-export const speakText = (item: VocabItem) => (item.kind === 'noun' ? `${item.article} ${item.de}` : item.de)
 
 const MARKS = { m: 'text-der', f: 'text-die', n: 'text-das' } as const
 /** Gramer metni: {m:der} {f:die} {n:das} ve **vurgu** */

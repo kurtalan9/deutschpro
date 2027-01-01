@@ -6,9 +6,15 @@ import { streak } from '../../domain/stats'
 import { isIos, isStandalone, isStoragePersistent } from '../../services/device'
 import { type Study, useStudy } from '../review/useStudy'
 import { BackupPanel } from './BackupPanel'
+import { READINGS } from '../../content'
+import { speakersOf } from '../../content/speakers'
 import { DialogVoices } from './DialogVoices'
+import { VoiceSource } from './VoiceSource'
 import { InstallGuide } from './InstallGuide'
 import { levelSummary } from './useReadiness'
+
+/** İlk diyaloğun iki kişisi: kayıtlı kadın ve erkek sesi */
+const SAMPLES = READINGS.slice(0, 1).flatMap((r) => r.lines.slice(0, 2).map((l) => ({ text: l.de, speaker: speakersOf(r).get(l.who ?? '') })))
 
 function Readiness({ level, study }: { level: Level; study: Study }) {
   const s = levelSummary(level, study)
@@ -72,7 +78,8 @@ export function SettingsPage() {
             <Pick name="newPerDay" label="Günde yeni kart" settings={settings} options={[[5, '5'], [10, '10'], [15, '15'], [25, '25'], [40, '40']]} />
             <Pick name="retention" label="Hedef hatırlama" settings={settings} options={[[0.85, '%85 (az tekrar)'], [0.9, '%90 (önerilen)'], [0.95, '%95 (çok tekrar)']]} />
             <Pick name="speechRate" label="Ses hızı" settings={settings} options={[[0.75, 'Yavaş 0,75x'], [1, 'Normal 1x']]} />
-            <p className="flex items-center justify-between py-2">Sesi dene <Speak text="Guten Tag! Schön, dass du da bist." /></p>
+            <p className="flex items-center justify-between py-2">Sesi dene (kadın, erkek) <span className="flex">{SAMPLES.map(({ text, speaker }) => <Speak key={text} text={text} speaker={speaker} />)}</span></p>
+            <VoiceSource settings={settings} />
             <DialogVoices settings={settings} />
             <AudioWarning />
           </section>

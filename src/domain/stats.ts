@@ -61,3 +61,14 @@ export function readiness(input: ReadinessInput): number {
     + clamp(input.grammar) * WEIGHTS.grammar + clamp(input.reading) * WEIGHTS.reading
   return Math.round(sum * 100)
 }
+
+export interface WeekSummary { activeDays: number; answers: number; correct: number; newCards: number }
+const DAYS_PER_WEEK = 7
+/** Bugün dahil 7 günün toplamı. weeksAgo: 1 ise ondan önceki 7 gün. */
+export function weekSummary(days: readonly { day: string; answers: number; correct: number; newCards: number }[], now: Date, weeksAgo = 0): WeekSummary {
+  const keys = new Set(Array.from({ length: DAYS_PER_WEEK }, (_, i) =>
+    dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i - weeksAgo * DAYS_PER_WEEK, 12))))
+  return days.filter((d) => keys.has(d.day) && d.answers > 0).reduce<WeekSummary>((sum, d) => ({
+    activeDays: sum.activeDays + 1, answers: sum.answers + d.answers, correct: sum.correct + d.correct, newCards: sum.newCards + d.newCards,
+  }), { activeDays: 0, answers: 0, correct: 0, newCards: 0 })
+}

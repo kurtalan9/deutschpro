@@ -1,35 +1,19 @@
 /** Kural tabanlı öğrenme koçu. Yapay zekâ ve internet kullanmaz; yalnızca ilerleme özetini ve ders içeriğini okur. */
-import type { VocabItem } from '../content/schema'
-import { detectStatusIntent, type Intent, parseWordQuestion } from './coach-intent'
+import { EXTRA_PENDING, explainReply, planReply, teachReply, toolReply, weekReport } from './coach-extra'
+import { detectStatusIntent, type Intent, parseWordQuestion, quizKindOf } from './coach-intent'
+import { type CoachLink, type CoachReply, type CoachSection, type CoachSnapshot, type CoachTools, type LessonFact, type ReadingFact, reply, type UnitFact } from './coach-reply'
 import { fold } from './dictionary'
-import type { Accuracy, WeakKind } from './stats'
+import type { WeakKind } from './stats'
 
-export interface UnitFact { id: string; title: string; level: string; no: number; seen: number; total: number; state: 'done' | 'started' | 'new' }
-/** isSkipped: ilgili ünite bitti ama bu çalışılmadı */
-export interface ReadingFact { id: string; title: string; isDone: boolean; isSkipped: boolean }
-export interface LessonFact extends ReadingFact { titleDe: string; summary: string; keywords: string }
-export interface CoachSnapshot {
-  units: readonly UnitFact[]; lessons: readonly LessonFact[]; readings: readonly ReadingFact[]
-  dueCount: number; leechCount: number; cardCount: number; matureCount: number
-  weak: readonly { kind: WeakKind; label: string; wrong: number }[]
-  accuracy: Accuracy
-  streakDays: number; todayAnswers: number; dailyGoal: number
-  readiness: { A1: number; A2: number }
-}
-export interface CoachTools {
-  findWords: (term: string) => { exact: readonly VocabItem[]; similar: readonly VocabItem[]; note: string | null }
-}
-export interface CoachLink { label: string; to: string }
-export interface CoachSection { title: string; items: readonly { label: string; to?: string }[] }
-export interface CoachReply { intent: Intent; text: readonly string[]; sections: readonly CoachSection[]; words?: readonly VocabItem[]; links: readonly CoachLink[] }
+export type * from './coach-reply'
 
 const MAX_ITEMS = 5
 const MAX_WORDS = 3
+/** Ders kelimesi bulunduğunda geniş sözlükten eklenen en çok madde */
+const MAX_EXTRA = 2
 const MIN_ANSWERS_TO_JUDGE = 5
 const KIND_NAME: Record<WeakKind, string> = { vocab: 'kelime', article: 'artikel', grammar: 'gramer' }
 
-const reply = (intent: Intent, text: readonly string[], links: readonly CoachLink[] = [], sections: readonly CoachSection[] = []): CoachReply =>
-  ({ intent, text, links, sections: sections.filter((s) => s.items.length > 0) })
 const capped = (items: CoachSection['items']): CoachSection['items'] =>
   items.length > MAX_ITEMS ? [...items.slice(0, MAX_ITEMS), { label: `ve ${items.length - MAX_ITEMS} tane daha` }] : items
 
@@ -156,9 +140,9 @@ function weak(s: CoachSnapshot): CoachReply {
 function practice(s: CoachSnapshot): CoachReply {
   const unit = currentUnit(s)
   if (!hasStarted(s)) return reply('practice', ['Soru sorabilmem için önce birkaç kart görmen gerekiyor.'], unit ? [continueLink(unit)] : [])
-  return reply('practice', ['Gördüğün kelimelerden karışık bir seans hazırlayabilirim.'], [
+  return { ...reply('practice', ['Gördüğün kelimelerden 5 soru soruyorum. Bilmiyorsan "bilmiyorum", çıkmak için "bitir" yaz.'], [
     { label: '10 dakikalık karma seans', to: '/seans/karma?dk=10' }, ...(s.weak.length > 0 ? [weakLink] : []), { label: 'Artikel antrenörü', to: '/artikel' },
-  ])
+  ]), quiz: 'vocab' }
 }
 
 const streakReply = (s: CoachSnapshot): CoachReply => reply('streak', [
@@ -166,13 +150,14 @@ const streakReply = (s: CoachSnapshot): CoachReply => reply('streak', [
   s.todayAnswers >= s.dailyGoal ? 'Bugünkü hedefini tamamladın.' : `Bugün ${s.todayAnswers}/${s.dailyGoal} yanıt verdin.`,
 ])
 
-const HELP = ['İlerlemene bakıp neyi bitirdiğini, neyi atladığını ve nerede zorlandığını söyleyebilirim. Uygulamadaki kelimeleri ve gramer konularını da sorabilirsin.',
-  'Örnek: "Eksiklerim neler?", "randevu almancası ne?", "Dativ ne zaman kullanılır?"']
+const HELP = ['İlerlemene bakıp neyi bitirdiğini, neyi atladığını ve nerede zorlandığını söyler, burada sana soru sorarım. Kelime, gramer, fiil çekimi, sayı ve saat de sorabilirsin.']
+const EXAMPLES: CoachSection = { title: 'Şunları yazabilirsin', items: ['Bana soru sor', 'Artikel sor', 'Perfekt sor', 'Haftalık raporum', '60 günde A1 bitirmek istiyorum', 'Hatalarımı açıkla', 'Yeni kelime öğret',
+  'gehen çekimi', 'Termin ile örnek cümle', 'randevu almancası ne?', 'Dativ ne zaman kullanılır?', 'Saat 14:30 almanca'].map((label) => ({ label })) }
 const LIMITS = 'Hazır kurallarla çalışıyorum; serbest sohbet edemem ve yazdığın cümleyi düzeltemem.'
 
 function lessonReply(lesson: LessonFact): CoachReply {
-  return reply('lesson', [`${lesson.title}. ${lesson.summary}`, lesson.isDone ? 'Bu dersin sınavını bitirmiştin; tekrar bakabilirsin.' : 'Bu dersin sınavını henüz bitirmedin.'],
-    [{ label: 'Dersi aç', to: `/gramer/${lesson.id}` }, { label: 'Mini sınav', to: `/gramer/${lesson.id}/sinav` }])
+  return { ...reply('lesson', [`${lesson.title}. ${lesson.summary}`, lesson.isDone ? 'Bu dersin sınavını bitirmiştin; tekrar bakabilirsin.' : 'Bu dersin sınavını henüz bitirmedin.'],
+    [{ label: 'Dersi aç', to: `/gramer/${lesson.id}` }, { label: 'Mini sınav', to: `/gramer/${lesson.id}/sinav` }]), lessonId: lesson.id }
 }
 
 /** Türkçe ilgi eki: "evin" -> "ev", "kadının" -> "kadın", "arabanın" -> "araba". Önce kelimenin kendisi denenir. */
@@ -184,11 +169,12 @@ function termCandidates(term: string): string[] {
 function wordReply(term: string, s: CoachSnapshot, tools: CoachTools): CoachReply | null {
   for (const candidate of termCandidates(term)) {
     const { exact, note } = tools.findWords(candidate)
-    if (exact.length === 0 && !note) continue
+    const extra = tools.findExtra(candidate)
+    if (exact.length === 0 && extra.length === 0 && !note) continue
     const lesson = findLesson(candidate, s.lessons)
     return {
       ...reply('word', note ? [`${candidate}: ${note}`] : [], lesson ? [{ label: `Ders: ${lesson.title}`, to: `/gramer/${lesson.id}` }] : []),
-      words: exact.slice(0, MAX_WORDS),
+      words: exact.slice(0, MAX_WORDS), extra: extra.slice(0, exact.length > 0 ? MAX_EXTRA : MAX_WORDS),
     }
   }
   return null
@@ -196,8 +182,9 @@ function wordReply(term: string, s: CoachSnapshot, tools: CoachTools): CoachRepl
 
 function unknownWord(term: string, tools: CoachTools): CoachReply {
   const similar = tools.findWords(term).similar.slice(0, MAX_WORDS)
+  const pending = tools.isExtraReady ? [] : [EXTRA_PENDING]
   return {
-    ...reply('unknown', [similar.length > 0 ? `"${term}" için tam karşılık bulamadım. Yakın olanlar:` : `"${term}" bu uygulamanın sözlüğünde yok.`], [{ label: 'Sözlükte ara', to: `/sozluk?q=${encodeURIComponent(term)}` }]),
+    ...reply('unknown', [similar.length > 0 ? `"${term}" için tam karşılık bulamadım. Yakın olanlar:` : tools.isExtraReady ? `"${term}" bu uygulamanın sözlüğünde yok.` : `"${term}" ders kelimeleri arasında yok.`, ...pending], [{ label: 'Sözlükte ara', to: `/sozluk?q=${encodeURIComponent(term)}` }]),
     words: similar,
   }
 }
@@ -206,18 +193,28 @@ const STATUS: Partial<Record<Intent, (s: CoachSnapshot) => CoachReply>> = {
   today, missing, done, overview, weak, practice, streak: streakReply,
   greeting: (s) => ({ ...today(s), intent: 'greeting', text: ['Merhaba!', ...today(s).text] }),
   thanks: () => reply('thanks', ['Rica ederim. Viel Erfolg!']),
-  help: () => reply('help', [...HELP, LIMITS]),
+  help: () => reply('help', [...HELP, LIMITS], [], [EXAMPLES]),
+  week: weekReport, explain: explainReply,
 }
 
 const MAX_BARE_WORDS = 3
 export function askCoach(input: string, snapshot: CoachSnapshot, tools: CoachTools): CoachReply {
   const question = input.trim()
+  const special = toolReply(question, tools)
+  // "Dativ örnek ver": cümlelerde geçmeyen terim bir gramer konusu olabilir.
+  const topic = special?.intent === 'example' && !special.sentences ? findLesson(question, snapshot.lessons) : null
+  if (topic) return lessonReply(topic)
+  if (special) return special
   const term = parseWordQuestion(question)
   if (term) {
     const lesson = findLesson(term, snapshot.lessons)
     return wordReply(term, snapshot, tools) ?? (lesson ? lessonReply(lesson) : unknownWord(term, tools))
   }
   const intent = detectStatusIntent(question)
+  if (intent === 'plan') return planReply(question, snapshot) ?? today(snapshot)
+  if (intent === 'teach') return teachReply(tools)
+  const quiz = quizKindOf(question)
+  if (intent === 'practice' && quiz && hasStarted(snapshot)) return { ...practice(snapshot), quiz }
   const answer = intent && STATUS[intent]
   if (answer) return answer(snapshot)
   const bare = question.replace(/[?!.]+$/, '').trim()

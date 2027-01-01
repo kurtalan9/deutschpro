@@ -1,64 +1,76 @@
 import { SendHorizontal } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 import { originOf } from '../../app/origin'
 import { useTheme } from '../../app/theme'
 import { Loading, PageHeader } from '../../components/ui'
-import { coachWords } from '../../content'
+import { ITEMS, UNITS } from '../../content'
+import { useExtraWords } from '../../data/hooks'
+import { recordAttempt } from '../../data/repo'
 import { askCoach, type CoachReply } from '../../domain/coach'
-import { WordCard } from '../dictionary/WordCard'
+import { answerQuiz, questionOf, type QuizState, type QuizStep, startQuiz } from '../../domain/coach-quiz'
+import { reply as makeReply } from '../../domain/coach-reply'
 import { type Study, useStudy } from '../review/useStudy'
 import { UmlautBar } from '../session/parts'
+import { Reply } from './Reply'
 import { coachSnapshot } from './snapshot'
+import { coachTools } from './tools'
 
-const SUGGESTIONS = ['Bugün ne çalışayım?', 'Eksiklerim neler?', 'Neler yaptım?', 'Nerede zorlanıyorum?', 'Neler yapabilirsin?'] as const
-const FROM_COACH = { from: '/koc' }
+const SUGGESTIONS = ['Bugün ne çalışayım?', 'Bana soru sor', 'Eksiklerim neler?', 'Hatalarımı açıkla', 'Haftalık raporum', 'Ne zaman biter?', 'Yeni kelime öğret', 'Artikel sor', 'Neler yaptım?', 'Neler yapabilirsin?'] as const
+const QUIZ_ANSWERS = ['Bilmiyorum', 'Bitir'] as const
+const ARTICLE_ANSWERS = ['der', 'die', 'das', ...QUIZ_ANSWERS] as const
 const MAX_MESSAGES = 40
 const MAX_LENGTH = 200
 
 interface Message { id: number; question: string | null; reply: CoachReply }
 /** Uygulama açık kaldıkça konuşma korunur: öneriye gidip dönünce silinmez. Cihaza kaydedilmez. */
-let session: readonly Message[] = []
+let session: { messages: readonly Message[]; quiz: QuizState | null } = { messages: [], quiz: null }
 
-function Reply({ reply, deck }: { reply: CoachReply; deck: ReadonlySet<string> }) {
-  return (
-    <div className="grid gap-3 rounded-xl bg-surface p-4">
-      {reply.text.map((line) => <p key={line}>{line}</p>)}
-      {reply.words?.map((item) => <WordCard key={item.id} item={item} isInDeck={deck.has(item.id)} />)}
-      {reply.sections.map((section) => (
-        <section key={section.title}>
-          <h3 className="text-xl">{section.title}</h3>
-          <ul>
-            {section.items.map(({ label, to }) => (
-              <li key={label} className="border-b border-line last:border-0">
-                {to ? <Link to={to} state={FROM_COACH} className="flex min-h-11 items-center py-1 underline decoration-line underline-offset-4">{label}</Link> : <span className="flex min-h-11 items-center py-1">{label}</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      {reply.links.length > 0 && <div className="flex flex-wrap gap-2">{reply.links.map(({ label, to }, i) => <Link key={to} to={to} state={FROM_COACH} className={`btn min-h-11 px-4 ${i === 0 ? 'btn-main' : 'btn-soft'}`}>{label}</Link>)}</div>}
-    </div>
-  )
+async function saveAttempt({ attempt, articleOk }: QuizStep) {
+  if (!attempt) return
+  try {
+    await recordAttempt(attempt.kind, attempt.key, attempt.ok)
+    if (articleOk !== undefined) await recordAttempt('article', attempt.key, articleOk)
+  } catch (error) {
+    console.error('Yanıt kaydedilemedi', error)
+  }
 }
+const seenItems = (study: Study) => UNITS.flatMap((u) => u.vocab.slice(0, study.progress.get(u.id)?.index ?? 0))
 
 function Conversation({ study }: { study: Study }) {
   const snapshot = useMemo(() => coachSnapshot(study), [study])
   const deck = useMemo(() => new Set(study.cards.map((c) => c.itemId)), [study.cards])
+  const { data } = useExtraWords()
+  const tools = useMemo(() => coachTools(data, deck), [data, deck])
   const [messages, setMessages] = useState<readonly Message[]>(() =>
-    (session.length > 0 ? session : [{ id: 0, question: null, reply: askCoach('merhaba', snapshot, coachWords) }]))
+    (session.messages.length > 0 ? session.messages : [{ id: 0, question: null, reply: askCoach('merhaba', snapshot, tools) }]))
+  const [quiz, setQuiz] = useState(session.quiz)
   const [text, setText] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const last = useRef<HTMLLIElement>(null)
   const lastId = messages.at(-1)?.id ?? 0
-  useEffect(() => { session = messages }, [messages])
+  useEffect(() => { session = { messages, quiz } }, [messages, quiz])
   // Yeni yanıtın başı görünsün; uzun yanıtta sona atlanmaz.
   useEffect(() => { if (lastId > 0) last.current?.scrollIntoView({ block: 'start' }) }, [lastId])
+
+  const answerQuestion = (current: QuizState, text: string): CoachReply => {
+    const step = answerQuiz(current, text, ITEMS)
+    void saveAttempt(step)
+    setQuiz(step.state)
+    return makeReply('practice', step.state ? [...step.lines, questionOf(step.state)] : step.lines)
+  }
+  const openQuiz = (reply: CoachReply): CoachReply => {
+    if (!reply.quiz) return reply
+    const started = startQuiz(reply.quiz, seenItems(study))
+    setQuiz(started)
+    return started ? makeReply('practice', [...reply.text, questionOf(started)]) : makeReply('practice', ['Bu tür soru için henüz kelime görmedin. Önce sıradaki ünitenin kartlarına bak.'], reply.links)
+  }
+  const suggestions = !quiz ? SUGGESTIONS : quiz.kind === 'article' ? ARTICLE_ANSWERS : QUIZ_ANSWERS
 
   const ask = (question: string) => {
     const clean = question.trim()
     if (clean === '') return
-    const reply = askCoach(clean, snapshot, coachWords)
+    const reply = quiz ? answerQuestion(quiz, clean) : openQuiz(askCoach(clean, snapshot, tools))
     setMessages([...messages, { id: lastId + 1, question: clean, reply }].slice(-MAX_MESSAGES))
     setText('')
   }
@@ -78,11 +90,11 @@ function Conversation({ study }: { study: Study }) {
       </ol>
       <div className="action-bar mt-auto grid gap-2">
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
-          {SUGGESTIONS.map((s) => <button key={s} type="button" className="btn btn-line min-h-11 shrink-0 px-3 text-sm" onClick={() => ask(s)}>{s}</button>)}
+          {suggestions.map((s) => <button key={s} type="button" className="btn btn-line min-h-11 shrink-0 px-3 text-sm" onClick={() => ask(s)}>{s}</button>)}
         </div>
         <UmlautBar input={input} onChange={setText} />
         <form onSubmit={submit} className="flex gap-2">
-          <input ref={input} className="field min-w-0 flex-1 text-lg" aria-label="Koç'a sor" placeholder="Ör. randevu almancası ne?" value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_LENGTH} autoComplete="off" enterKeyHint="send" />
+          <input ref={input} className="field min-w-0 flex-1 text-lg" aria-label="Koç'a sor" placeholder={quiz ? 'Yanıtını yaz' : 'Ör. randevu almancası ne?'} value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_LENGTH} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" />
           <button type="submit" className="btn btn-main px-4" aria-label="Gönder" disabled={text.trim() === ''}><SendHorizontal aria-hidden /></button>
         </form>
       </div>
